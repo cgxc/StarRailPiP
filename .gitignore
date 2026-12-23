@@ -1,0 +1,7 @@
+build/
+settings.txt
+*.exe
+*.zip
+*.ico
+*.user
+.vs/
