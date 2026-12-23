@@ -1,8 +1,12 @@
 # 星铁画中画 · StarRailPiP
 
-在《原神》里跑图时，怎么知道后台的《崩坏：星穹铁道》打完了没有？
+**一边在提瓦特看雪，一边等星穹列车传来捷报。**
 
-看一眼左下角就行。StarRailPiP 把崩铁窗口缩成一块置顶的实时预览。锁定后，鼠标点击会穿过小窗，你可以继续操作前台游戏。全程不用设置快捷键。
+沿着龙脊雪山的山脊再往前走几步，左下角刚好亮起「挑战成功」。不用切走眼前的风景，也不用隔几分钟就按一次 Alt + Tab。
+
+星铁画中画把《崩坏：星穹铁道》的实时画面放在《原神》聊天栏上方。锁定后，鼠标点击会穿过小窗。你照常跑图、拾取、战斗，想知道崩铁打到哪儿了，瞥一眼就好。
+
+[下载 Windows 版](https://github.com/cgxc/StarRailPiP/releases/latest/download/StarRailPiP-v1.0.0-win.zip) · [查看发行说明](https://github.com/cgxc/StarRailPiP/releases/tag/v1.0.0)
 
 ![原神雪山实机画面，左下角的崩铁预览显示挑战成功](docs/preview.png)
 
