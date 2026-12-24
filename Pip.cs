@@ -5,9 +5,17 @@ using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using System.IO;
 [assembly: System.Reflection.AssemblyTitle("StarRailPiP")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.2.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.2.0.0")]
 class Pip:Form {
+ [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+ IntPtr lastFocus;
+ int ticks;
+ void CheckFocus(){
+   var focus=GetForegroundWindow();
+   if(drag)return;
+   if(focus!=lastFocus||++ticks>=10)RefreshView();
+ }
  [StructLayout(LayoutKind.Sequential)] struct Rect {public int l,t,r,b;}
  [StructLayout(LayoutKind.Sequential)] struct Props {public uint flags;public Rect dest,src;public byte opacity;public int visible,client;}
  [DllImport("dwmapi")] static extern int DwmRegisterThumbnail(IntPtr d,IntPtr s,out IntPtr h);
@@ -48,21 +56,33 @@ class Pip:Form {
    RefreshView();
  }
  Form panel=new Form();
+ readonly CheckBox onlyGame=new CheckBox();
+ readonly string modeFile=Path.Combine(Application.StartupPath,"mode.txt");
  Label status=new Label(),info=new Label();
  Button adjust,commit,toggle;
  int oldWidth,oldCorner;Point oldPos;
  Button Make(string title,int x,int w,bool primary){
-   var b=new Button{Text=title,Bounds=new Rectangle(x,102,w,39),FlatStyle=FlatStyle.Flat,BackColor=primary?Color.FromArgb(39,91,198):Color.FromArgb(235,240,249),ForeColor=primary?Color.White:Color.FromArgb(29,55,95)};
+   var b=new Button{Text=title,Bounds=new Rectangle(x,136,w,39),FlatStyle=FlatStyle.Flat,BackColor=primary?Color.FromArgb(39,91,198):Color.FromArgb(235,240,249),ForeColor=primary?Color.White:Color.FromArgb(29,55,95)};
    b.FlatAppearance.BorderSize=0;panel.Controls.Add(b);return b;
  }
  void Setup(){
    panel.Text="星铁画中画";panel.Icon=SystemIcons.Application;panel.Font=new Font("Microsoft YaHei UI",10);
    panel.FormBorderStyle=FormBorderStyle.FixedSingle;panel.MaximizeBox=false;
    panel.StartPosition=FormStartPosition.CenterScreen;panel.BackColor=Color.White;
-   panel.ClientSize=new Size(422,160);
+   panel.ClientSize=new Size(422,194);
    status.Bounds=new Rectangle(19,14,390,34);status.Font=new Font(panel.Font.FontFamily,12,FontStyle.Bold);
-   status.ForeColor=Color.FromArgb(25,53,98);info.Bounds=new Rectangle(20,53,390,42);info.ForeColor=Color.FromArgb(66,83,105);
-   panel.Controls.AddRange(new Control[]{status,info});
+   status.ForeColor=Color.FromArgb(25,53,98);info.Bounds=new Rectangle(20,50,390,36);info.ForeColor=Color.FromArgb(66,83,105);
+   panel.Controls.AddRange(new Control[]{status,info,onlyGame});
+   onlyGame.Bounds=new Rectangle(22,88,375,32);
+   onlyGame.Text="仅在原神前台显示";
+   onlyGame.Checked=true;
+   try{if(File.Exists(modeFile))onlyGame.Checked=File.ReadAllText(modeFile).Trim()!="work";}
+   catch(IOException){}catch(UnauthorizedAccessException){}
+   onlyGame.Click+=(s,e)=>{
+     try{File.WriteAllText(modeFile,onlyGame.Checked?"game":"work");}
+     catch(Exception ex){onlyGame.Checked=!onlyGame.Checked;MessageBox.Show(panel,ex.Message,"模式保存失败");}
+     RefreshView();
+   };
    adjust=Make("调整",20,79,false);commit=Make("保存",109,79,true);
    var reset=Make("恢复默认",198,96,false);toggle=Make("隐藏预览",304,98,false);
    reset.Click+=(s,e)=>{
@@ -89,8 +109,8 @@ class Pip:Form {
  void CancelEdit(){Finish();width=oldWidth;corner=oldCorner;position=oldPos;Edit(false);}
  void UpdatePanel(string msg){
    status.Text=msg;
-   info.Text=editing?"拖动画面移动，拖动边缘或四角等比例缩放。":"最小化后预览继续运行，关闭此窗口退出。";
-   adjust.Text=editing?"取消":"调整";adjust.Enabled=editing||Visible;
+   info.Text=editing?"拖动画面移动，拖动边缘或四角等比例缩放。":onlyGame.Checked?"游戏模式 · 取消勾选可在办公软件中预览。":"工作模式 · 切回崩铁自动隐藏，离开后恢复。";
+   adjust.Text=editing?"取消":"调整";adjust.Enabled=editing||(enabled&&source!=IntPtr.Zero&&!IsIconic(source));
    commit.Enabled=editing&&Visible;toggle.Enabled=!editing;toggle.Text=enabled?"隐藏预览":"显示预览";
  }
  void Edge(Point p){
@@ -131,19 +151,27 @@ class Pip:Form {
  SetLayeredWindowAttributes(Handle,0,255,2);
 
  Setup();
- timer.Interval=1000;timer.Tick+=(s,e)=>{if(!drag)RefreshView();};timer.Start();RefreshView();
+ timer.Interval=100;timer.Tick+=(s,e)=>CheckFocus();timer.Start();RefreshView();
  }
  void Pause(string msg){Hide();UpdatePanel(msg);}
  void RefreshView(){
+ ticks=0;lastFocus=GetForegroundWindow();
  var h=Find("StarRail");
  if(h!=source){ClearThumb();source=h;}
  if(!enabled){Pause("已隐藏");return;}
  if(h==IntPtr.Zero){Pause("等待崩铁启动");return;}
  if(IsIconic(h)){Pause("请还原崩铁窗口");return;}
+ var g=Find("YuanShen");if(g==IntPtr.Zero||g!=lastFocus){
+   var other=Find("GenshinImpact");if(g==IntPtr.Zero||other==lastFocus&&other!=IntPtr.Zero)g=other;
+ }
+ bool gameActive=g!=IntPtr.Zero && lastFocus==g && !IsIconic(g);
+ bool arranging=editing && panel.IsHandleCreated && (lastFocus==panel.Handle||lastFocus==Handle);
+ if(lastFocus==h){Pause("正在操作崩铁，预览已暂停");return;}
+ if(onlyGame.Checked&&!gameActive&&!arranging){Pause(editing?"调整已暂停，切回控制窗口继续":g==IntPtr.Zero?"等待原神启动":"等待切回原神");return;}
  if(thumb==IntPtr.Zero && DwmRegisterThumbnail(Handle,h,out thumb)!=0){Pause("注册失败，正在重试");return;}
  Size size;
  if(DwmQueryThumbnailSourceSize(thumb,out size)!=0||size.Width<=0){ClearThumb();Pause("等待画面");return;}
- var g=Find("YuanShen");if(g==IntPtr.Zero)g=Find("GenshinImpact");
+
  screen=Screen.FromHandle(g==IntPtr.Zero?h:g).Bounds;
  ratio=size.Height>0?(double)size.Height/size.Width:0.5625;
  DrawView();

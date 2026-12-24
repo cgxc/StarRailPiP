@@ -5,3 +5,4 @@ settings.txt
 *.ico
 *.user
 .vs/
+mode.txt
